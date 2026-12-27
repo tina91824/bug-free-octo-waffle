@@ -1,0 +1,15 @@
+{
+    "uuid": "uuid-1798272394251-476101092",
+    "name": "agosto",
+    "description": "",
+    "displayName": "Agosto",
+    "logo": {
+        "icon": "web-moon"
+    },
+    "theme": "simple",
+    "advanced": {
+        "urls": {
+            "cleanUrls": true
+        }
+    }
+}
