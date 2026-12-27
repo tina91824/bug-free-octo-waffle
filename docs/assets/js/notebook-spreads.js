@@ -1,23 +1,102 @@
 (function () {
    document.querySelectorAll('[data-notebook-book]').forEach(function (book) {
-      var pages = Array.prototype.slice.call(book.querySelectorAll('[data-notebook-page]'));
+      var spreadsContainer = book.querySelector('[data-notebook-spreads]');
+      var source = book.parentElement.querySelector('[data-notebook-source]');
       var controls = book.querySelector('[data-notebook-controls]');
       var status = book.querySelector('[data-notebook-status]');
-      if (pages.length < 2 || !controls || !status) return;
+      if (!spreadsContainer || !source || !controls || !status) return;
+
+      var template = spreadsContainer.querySelector('[data-notebook-page]');
+      var sourceItems = Array.prototype.slice.call(source.querySelectorAll('[data-notebook-entry]'));
+      if (!template) return;
+
+      sourceItems.sort(function (a, b) {
+         return (b.getAttribute('data-published') || '').localeCompare(a.getAttribute('data-published') || '');
+      });
+
+      var pages = [];
+      var totalSpreads = Math.max(1, Math.ceil(sourceItems.length / 4));
+
+      for (var spreadIndex = 0; spreadIndex < totalSpreads; spreadIndex += 1) {
+         var spread = template.cloneNode(true);
+         var leafKickers = spread.querySelectorAll('[data-notebook-kicker]');
+         var leafLists = spread.querySelectorAll('[data-notebook-list]');
+         var notebookImage = spread.querySelector('img');
+         if (notebookImage) {
+            notebookImage.removeAttribute('loading');
+            notebookImage.classList.add('is-loaded');
+         }
+         spread.setAttribute('aria-label', 'Journal spread ' + (spreadIndex + 1));
+         spread.hidden = spreadIndex !== 0;
+
+         leafKickers[0].textContent = spreadIndex === 0 ? 'Recently written' : 'Past articles';
+         leafKickers[0].removeAttribute('aria-hidden');
+         leafKickers[1].textContent = spreadIndex === 0 ? '' : 'Past articles · continued';
+         if (spreadIndex === 0) leafKickers[1].setAttribute('aria-hidden', 'true');
+         else leafKickers[1].removeAttribute('aria-hidden');
+
+         leafLists.forEach(function (list, leafIndex) {
+            while (list.firstChild) list.removeChild(list.firstChild);
+            list.setAttribute('aria-label', leafIndex === 0 ? 'Articles on the left page' : 'Articles on the right page');
+
+            for (var slot = 0; slot < 2; slot += 1) {
+               var itemIndex = spreadIndex * 4 + leafIndex * 2 + slot;
+               var sourceItem = sourceItems[itemIndex];
+               if (!sourceItem) continue;
+
+               var sourceLink = sourceItem.querySelector('a');
+               var sourceTime = sourceItem.querySelector('time');
+               if (!sourceLink || !sourceTime) continue;
+
+               var entry = document.createElement('li');
+               var number = document.createElement('span');
+               var copy = document.createElement('div');
+               var link = document.createElement('a');
+               var time = sourceTime.cloneNode(true);
+               number.setAttribute('aria-hidden', 'true');
+               number.textContent = String((leafIndex * 2) + slot + 1).padStart(2, '0');
+               copy.className = 'notebook-entry-copy';
+               link.href = sourceLink.getAttribute('href');
+               link.textContent = sourceLink.textContent;
+               entry.appendChild(number);
+               copy.appendChild(link);
+               copy.appendChild(time);
+               entry.appendChild(copy);
+               list.appendChild(entry);
+            }
+         });
+
+         if (sourceItems.length === 0) {
+            var empty = document.createElement('li');
+            empty.className = 'notebook-empty';
+            empty.textContent = 'No articles yet.';
+            leafLists[0].appendChild(empty);
+         }
+
+         pages.push(spread);
+      }
+
+      while (spreadsContainer.firstChild) spreadsContainer.removeChild(spreadsContainer.firstChild);
+      pages.forEach(function (page) {
+         spreadsContainer.appendChild(page);
+      });
 
       var current = 0;
       function showPage(index) {
-         current = (index + pages.length) % pages.length;
+         current = Math.max(0, Math.min(index, pages.length - 1));
          pages.forEach(function (page, pageIndex) {
             page.hidden = pageIndex !== current;
          });
-         status.textContent = 'Category ' + (current + 1) + ' of ' + pages.length;
+         status.textContent = 'Spread ' + (current + 1) + ' of ' + pages.length;
+         controls.querySelector('[data-notebook-step="-1"]').disabled = current === 0;
+         controls.querySelector('[data-notebook-step="1"]').disabled = current === pages.length - 1;
       }
 
-      controls.hidden = false;
+      source.hidden = true;
+      controls.hidden = pages.length < 2;
       controls.addEventListener('click', function (event) {
          var button = event.target.closest('[data-notebook-step]');
-         if (!button) return;
+         if (!button || button.disabled) return;
          showPage(current + Number(button.getAttribute('data-notebook-step')));
       });
       showPage(0);
