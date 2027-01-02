@@ -1,4 +1,38 @@
 (function () {
+   document.querySelectorAll('[data-youtube-url]').forEach(function (card) {
+      var rawUrl = (card.getAttribute('data-youtube-url') || '').trim();
+      var link = card.querySelector('[data-song-thumbnail]');
+      var image = card.querySelector('[data-song-thumbnail-image]');
+      var title = card.querySelector('h3');
+      if (!rawUrl || !link || !image || !title) return;
+
+      var videoId = '';
+      try {
+         var url = new URL(rawUrl);
+         var host = url.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+         if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+         if (host === 'youtu.be') {
+            videoId = url.pathname.split('/').filter(Boolean)[0] || '';
+         } else if (host === 'youtube.com') {
+            if (url.pathname === '/watch') videoId = url.searchParams.get('v') || '';
+            else if (/^\/(embed|shorts)\//.test(url.pathname)) videoId = url.pathname.split('/')[2] || '';
+         }
+      } catch (error) {
+         return;
+      }
+
+      if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return;
+      link.href = rawUrl;
+      link.setAttribute('aria-label', 'Watch ' + title.textContent.trim() + ' on YouTube (opens in a new tab)');
+      image.alt = 'Thumbnail for ' + title.textContent.trim();
+      image.addEventListener('error', function () {
+         link.hidden = true;
+         image.removeAttribute('src');
+      }, { once: true });
+      image.src = 'https://img.youtube.com/vi/' + videoId + '/hqdefault.jpg';
+      link.hidden = false;
+   });
+
    document.querySelectorAll('[data-notebook-book]').forEach(function (book) {
       var spreadsContainer = book.querySelector('[data-notebook-spreads]');
       var source = book.parentElement.querySelector('[data-notebook-source]');
